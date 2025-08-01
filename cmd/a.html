@@ -1,0 +1,61 @@
+package main
+
+import (
+    "fmt"
+    "net/http"
+    "strconv"
+    "github.com/tenban/game-service/internal/handler/websocket"
+)
+
+func main() {
+    roomManager := websocket.NewRoomManager()
+    wsManager := websocket.NewWebSocketManager(roomManager)
+
+    // // Tạo phòng với hai người chơi, test
+    // room := websocket.CreateRoom(
+    //     "room1",
+    //     "Test Room",
+    //     map[string]interface{}{
+    //         "userId":   float64(1),
+    //         "username": "player1",
+    //         "rating":   float64(1500),
+    //         "isGuest":  false,
+    //     },
+    //     map[string]interface{}{
+    //         "userId":   float64(2),
+    //         "username": "player2",
+    //         "rating":   float64(1500),
+    //         "isGuest":  false,
+    //     },
+    //     &websocket.TimeControl{InitialTime: 600, Increment: 5},
+    //     map[string]string{
+    //         "player1": "white",
+    //         "player2": "black",
+    //     },
+    //     roomManager.EventBus, 
+    // )
+    // roomManager.AddRoom(room)
+
+    // Xử lý WebSocket
+    http.HandleFunc("/ws", func(w http.ResponseWriter, r *http.Request) {
+        roomID := r.URL.Query().Get("roomID")
+        clientID, err := strconv.Atoi(r.URL.Query().Get("clientID"))
+        if err != nil {
+            http.Error(w, "Invalid clientID", http.StatusBadRequest)
+            return
+        }
+        err = wsManager.HandleWebSocket(w, r, roomID, clientID)
+        if err != nil {
+            http.Error(w, err.Error(), http.StatusInternalServerError)
+            return
+        }
+    })
+
+    http.RegisterGameRoutes(router, roomManager)
+
+    err := http.ListenAndServe(":3003", nil)
+    if err != nil {
+        panic("ListenAndServe: " + err.Error())
+    }
+    fmt.Println("Server started on :3003")
+}
